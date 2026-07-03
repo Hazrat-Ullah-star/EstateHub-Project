@@ -1,0 +1,31 @@
+{
+  "name": "estatehub-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "shared",
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "dev": "npm run build:shared && concurrently -n server,client -c blue,green \"npm run dev:server\" \"npm run dev:client\"",
+    "dev:server": "npm run dev --workspace=server",
+    "dev:client": "npm run dev --workspace=client",
+    "start": "node scripts/kill-ports.js && node scripts/db-up.js && node scripts/wait-for-db.js && npm run db:setup && npm run dev",
+    "kill-ports": "node scripts/kill-ports.js",
+    "db:wait": "node scripts/wait-for-db.js",
+    "db:up": "node scripts/db-up.js",
+    "db:down": "node scripts/db-down.js",
+    "build:shared": "npm run build --workspace=shared",
+    "build:server": "npm run build --workspace=server",
+    "build:client": "npm run build --workspace=client",
+    "build": "npm run build --workspace=shared && npm run build --workspace=server && npm run build --workspace=client",
+    "db:push": "npm run db:push --workspace=server",
+    "db:seed": "npm run db:seed --workspace=server",
+    "db:setup": "npm run db:push && npm run db:seed",
+    "install:all": "npm install"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}

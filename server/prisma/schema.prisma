@@ -1,0 +1,316 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum UserRole {
+  ADMIN
+  AGENT
+  OWNER
+  BUYER
+  TENANT
+}
+
+enum PropertyStatus {
+  DRAFT
+  PENDING
+  LIVE
+  REJECTED
+  AVAILABLE
+  SOLD
+  RENTED
+  FEATURED
+}
+
+enum PropertyPurpose {
+  SALE
+  RENT
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+}
+
+enum ChatMessageType {
+  TEXT
+  IMAGE
+  PDF
+  VOICE
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+enum PaymentType {
+  BOOKING
+  DEPOSIT
+  MEMBERSHIP
+}
+
+enum NotificationType {
+  BOOKING
+  CHAT
+  LISTING
+  PRICE
+  OFFER
+  NEWS
+  SYSTEM
+}
+
+model User {
+  id           String      @id @default(uuid())
+  name         String
+  email        String      @unique
+  password     String
+  role         UserRole    @default(BUYER)
+  phone        String?
+  profileImage String?
+  isVerified   Boolean     @default(false)
+  pushEnabled  Boolean     @default(false)
+  emailBooking Boolean     @default(true)
+  emailChat    Boolean     @default(true)
+  emailListing Boolean     @default(true)
+  emailPrice   Boolean     @default(true)
+  emailOffer   Boolean     @default(true)
+  emailNews    Boolean     @default(true)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  // Relations
+  ownedProperties  Property[]     @relation("OwnedProperties")
+  assignedProperties Property[]    @relation("AssignedProperties")
+  bookings         Booking[]      @relation("UserBookings")
+  agentBookings    Booking[]      @relation("AgentBookings")
+  sentMessages     ChatMessage[]  @relation("SentMessages")
+  notifications    Notification[]
+  reviews          Review[]
+  payments         Payment[]
+  articles         Article[]      @relation("WrittenArticles")
+  wishlists        Wishlist[]
+  supportTickets   SupportTicket[]
+  auditLogs        AuditLog[]
+
+  @@map("users")
+}
+
+model Property {
+  id                String            @id @default(uuid())
+  title             String
+  description       String
+  price             Float
+  address           String
+  latitude          Float
+  longitude         Float
+  type              String
+  purpose           PropertyPurpose
+  category          String?           // e.g. Residential, Commercial
+  city              String?
+  area              String?
+  bedrooms          Int?
+  bathrooms         Int?
+  areaSize          Float?
+  featured          Boolean           @default(false)
+  readyForPossession Boolean          @default(false)
+  amenities         String[]
+  images            String[]          // For fast access / compatibility
+  videos            String[]
+  tourUrl           String?
+  status            PropertyStatus    @default(DRAFT)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  deletedAt         DateTime?
+
+  // Relations
+  ownerId           String?
+  owner             User?             @relation("OwnedProperties", fields: [ownerId], references: [id], onDelete: SetNull)
+  agentId           String?
+  agent             User?             @relation("AssignedProperties", fields: [agentId], references: [id], onDelete: SetNull)
+  bookings          Booking[]
+  wishlists         Wishlist[]
+  propertyImages    PropertyImage[]
+  propertyDocuments PropertyDocument[]
+  inquiries         Inquiry[]
+  statusLogs        PropertyStatusLog[]
+
+  @@map("properties")
+}
+
+model PropertyImage {
+  id         String   @id @default(uuid())
+  propertyId String
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  url        String
+  createdAt  DateTime @default(now())
+
+  @@map("property_images")
+}
+
+model PropertyDocument {
+  id         String   @id @default(uuid())
+  propertyId String
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  name       String
+  url        String
+  createdAt  DateTime @default(now())
+
+  @@map("property_documents")
+}
+
+model Inquiry {
+  id         String   @id @default(uuid())
+  propertyId String
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  name       String
+  email      String
+  phone      String
+  message    String
+  createdAt  DateTime @default(now())
+
+  @@map("inquiries")
+}
+
+model PropertyStatusLog {
+  id         String         @id @default(uuid())
+  propertyId String
+  property   Property       @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  status     PropertyStatus
+  changedBy  String?
+  notes      String?
+  createdAt  DateTime       @default(now())
+
+  @@map("property_status")
+}
+
+model Booking {
+  id         String        @id @default(uuid())
+  propertyId String
+  property   Property      @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User          @relation("UserBookings", fields: [userId], references: [id], onDelete: Cascade)
+  agentId    String?
+  agent      User?         @relation("AgentBookings", fields: [agentId], references: [id], onDelete: SetNull)
+  date       String        // ISO format (YYYY-MM-DD)
+  time       String        // e.g. "14:30"
+  status     BookingStatus @default(PENDING)
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  @@map("bookings")
+}
+
+model ChatMessage {
+  id             String          @id @default(uuid())
+  conversationId String
+  senderId       String
+  sender         User            @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  message        String
+  type           ChatMessageType @default(TEXT)
+  createdAt      DateTime        @default(now())
+
+  @@map("messages")
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  type      NotificationType @default(SYSTEM)
+  link      String?
+  read      Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  @@map("notifications")
+}
+
+model Review {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  targetId  String   // property or agent ID
+  rating    Int      // 1 to 5
+  comment   String
+  createdAt DateTime @default(now())
+
+  @@map("reviews")
+}
+
+model Payment {
+  id        String        @id @default(uuid())
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount    Float
+  type      PaymentType
+  status    PaymentStatus @default(PENDING)
+  createdAt DateTime      @default(now())
+
+  @@map("payments")
+}
+
+model Article {
+  id          String   @id @default(uuid())
+  title       String
+  content     String
+  authorId    String
+  author      User     @relation("WrittenArticles", fields: [authorId], references: [id])
+  published   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("articles")
+}
+
+model Wishlist {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  propertyId String
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@unique([userId, propertyId])
+  @@map("favorites")
+}
+
+model SupportTicket {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject     String
+  description String
+  status      TicketStatus @default(OPEN)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("support_tickets")
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String
+  details   String?
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  @@map("audit_logs")
+}
