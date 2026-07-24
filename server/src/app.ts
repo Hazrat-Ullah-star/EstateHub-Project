@@ -67,7 +67,7 @@ app.use('/uploads', express.static(path.join(__dirname, '../public/uploads')));
 app.use(doubleCsrfProtection);
 
 // Base health check
-app.get('/health', (req: Request, res: Response) => {
+app.get(['/health', '/api/health'], (req: Request, res: Response) => {
   res.json({ status: 'healthy', timestamp: new Date() });
 });
 

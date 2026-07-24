@@ -1,8 +1,12 @@
 import { io, Socket } from 'socket.io-client';
 
-const SOCKET_URL = import.meta.env.PROD
-  ? (import.meta.env.VITE_SOCKET_URL || import.meta.env.VITE_API_URL || 'http://localhost:5000')
-  : undefined;
+function getSocketUrl(): string | undefined {
+  if (import.meta.env.DEV) return undefined;
+  const raw = (import.meta.env.VITE_SOCKET_URL || import.meta.env.VITE_API_URL || 'http://localhost:5000').trim().replace(/\/+$/, '');
+  return raw.endsWith('/api') ? raw.slice(0, -4) : raw;
+}
+
+const SOCKET_URL = getSocketUrl();
 
 class SocketService {
   public socket: Socket | null = null;
